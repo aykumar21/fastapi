@@ -180,7 +180,11 @@ def translate_page(
             old_translation = out_content
             continue  # Retry if not reached max attempts
     else:  # Max retry attempts reached
-        print(f"Translation failed for {out_path} after {MAX_ATTEMPTS} attempts")
+        print(
+            f"Translation failed for {out_path} after {MAX_ATTEMPTS} attempts, "
+            "skipping saving it"
+        )
+        return
 
     print(f"Saving translation to {out_path}")
     out_path.write_text(out_content, encoding="utf-8", newline="\n")
@@ -243,7 +247,7 @@ def translate_lang(language: Annotated[str, typer.Option(envvar="LANGUAGE")]) ->
     print(f"Total paths to process: {len(missing_paths)}")
     for p in missing_paths:
         print(f"Translating: {p}")
-        translate_page(language="es", en_path=p)
+        translate_page(language=language, en_path=p)
         print(f"Done translating: {p}")
 
 
