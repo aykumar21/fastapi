@@ -1,4 +1,5 @@
 import json
+from html import escape as html_escape
 from typing import Annotated, Any
 
 from annotated_doc import Doc
@@ -16,6 +17,26 @@ def _html_safe_json(value: Any) -> str:
         .replace("<", "\\u003c")
         .replace(">", "\\u003e")
         .replace("&", "\\u0026")
+    )
+
+
+def _js_single_quoted_string_content(value: str) -> str:
+    """Escape a value to be embedded inside a single-quoted JS string literal
+    in an HTML <script> tag.
+
+    Values without special characters are returned unchanged.
+    """
+    return (
+        value.replace("\\", "\\\\")
+        .replace("'", "\\u0027")
+        .replace('"', "\\u0022")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
     )
 
 
@@ -165,14 +186,14 @@ def get_swagger_ui_html(
     <!-- `SwaggerUIBundle` is now available on the page -->
     <script>
     const ui = SwaggerUIBundle({{
-        url: '{openapi_url}',
+        url: '{_js_single_quoted_string_content(openapi_url)}',
     """
 
     for key, value in current_swagger_ui_parameters.items():
         html += f"{_html_safe_json(key)}: {_html_safe_json(jsonable_encoder(value))},\n"
 
     if oauth2_redirect_url:
-        html += f"oauth2RedirectUrl: window.location.origin + '{oauth2_redirect_url}',"
+        html += f"oauth2RedirectUrl: window.location.origin + '{_js_single_quoted_string_content(oauth2_redirect_url)}',"
 
     html += """
     presets: [
@@ -290,7 +311,7 @@ def get_redoc_html(
     <noscript>
         ReDoc requires Javascript to function. Please enable it to browse the documentation.
     </noscript>
-    <redoc spec-url="{openapi_url}"></redoc>
+    <redoc spec-url="{html_escape(openapi_url, quote=True)}"></redoc>
     <script src="{redoc_js_url}"> </script>
     </body>
     </html>
