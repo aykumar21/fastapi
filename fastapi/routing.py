@@ -1195,6 +1195,19 @@ def _populate_api_route_state(
                 response_model = None
             else:
                 response_model = return_annotation
+    elif (
+        response_model is not None
+        and route.stream_item_type is None
+        and (route.is_json_stream or route.is_sse_stream)
+    ):
+        # An explicit response_model on a streaming (JSONL or SSE) generator
+        # endpoint describes each streamed item, the same way the
+        # AsyncIterator[Item] return annotation does, so that items are
+        # validated and filtered by it. ServerSentEvent is excluded, as
+        # it's a transport wrapper, not a data model.
+        if not lenient_issubclass(response_model, ServerSentEvent):
+            route.stream_item_type = response_model
+        response_model = None
     route.response_model = response_model
     if route.response_model:
         assert is_body_allowed_for_status_code(status_code), (
