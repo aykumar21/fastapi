@@ -1,7 +1,7 @@
 from typing import Annotated, Any
 
 from annotated_doc import Doc
-from pydantic import AfterValidator, BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from starlette.responses import StreamingResponse
 
 # Canonical SSE event schema matching the OpenAPI 3.2 spec
@@ -65,6 +65,10 @@ class ServerSentEvent(BaseModel):
     For example, `data="hello"` produces `data: "hello"` on the wire (with
     quotes).
     """
+
+    # Re-run field validators on assignment, so that e.g. `event.id = value`
+    # can't inject new lines (and with them, new SSE fields) into the stream.
+    model_config = ConfigDict(validate_assignment=True)
 
     data: Annotated[
         Any,

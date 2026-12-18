@@ -237,6 +237,58 @@ def test_server_sent_event_single_line_fields_reject_newlines(
         ServerSentEvent(data="test", **{field_name: value})
 
 
+@pytest.mark.parametrize("field_name", ["event", "id"])
+@pytest.mark.parametrize("value", ["first\nsecond", "first\rsecond", "first\r\nsecond"])
+def test_server_sent_event_single_line_fields_reject_newlines_on_assignment(
+    field_name: str, value: str
+):
+    event = ServerSentEvent(data="test")
+    with pytest.raises(ValueError, match=f"SSE '{field_name}' must be a single line"):
+        setattr(event, field_name, value)
+    assert getattr(event, field_name) is None
+
+
+def test_server_sent_event_null_id_rejected_on_assignment():
+    event = ServerSentEvent(data="test")
+    with pytest.raises(ValueError, match="null"):
+        event.id = "has\0null"
+
+
+def test_server_sent_event_negative_retry_rejected_on_assignment():
+    event = ServerSentEvent(data="test")
+    with pytest.raises(ValueError):
+        event.retry = -1
+
+
+def test_server_sent_event_data_and_raw_data_rejected_on_assignment():
+    event = ServerSentEvent(data="test")
+    with pytest.raises(ValueError, match="Cannot set both"):
+        event.raw_data = "raw"
+
+
+def test_server_sent_event_valid_assignment():
+    event = ServerSentEvent(data="test")
+    event.event = "update"
+    event.id = "42"
+    event.retry = 1000
+    assert (event.event, event.id, event.retry) == ("update", "42", 1000)
+
+
+def test_sse_assigned_fields_cannot_inject_events():
+    app = FastAPI()
+
+    @app.get("/stream", response_class=EventSourceResponse)
+    async def stream(name: str) -> AsyncIterable[ServerSentEvent]:
+        event = ServerSentEvent(data={"ok": True})
+        event.event = name
+        yield event
+
+    response = TestClient(app, raise_server_exceptions=False).get(
+        "/stream", params={"name": 'msg\n\ndata: {"admin": true}'}
+    )
+    assert "admin" not in response.text
+
+
 def test_server_sent_event_negative_retry_rejected():
     with pytest.raises(ValueError):
         ServerSentEvent(data="test", retry=-1)
